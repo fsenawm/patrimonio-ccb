@@ -2,9 +2,9 @@ name: Supabase Keep-Alive (PatrimonioCCB)
 
 on:
   schedule:
-    # Executa automaticamente a cada 3 dias às 09:00 UTC (06:00 BRT)
-    # para impedir que o projeto Supabase no plano Free entre em pausa por inatividade (7 dias)
-    - cron: '0 9 */3 * *'
+    # Executa automaticamente todos os dias às 11:23 UTC (08:23 BRT)
+    # Minuto quebrado (:23) evita atrasos na fila do GitHub Actions
+    - cron: '23 11 * * *'
   workflow_dispatch: # Permite acionar manualmente pela aba Actions do GitHub a qualquer momento
 
 jobs:
@@ -17,26 +17,34 @@ jobs:
           SUPABASE_KEY: 'sb_publishable_fmDYGqwIa1IY_B-iNZ4XAQ_QUP1BNmb'
         run: |
           NOW_ISO=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          echo "Enviando heartbeat para o Supabase em $NOW_ISO..."
+          RUN_ID="${GITHUB_RUN_NUMBER:-0}"
+          echo "Enviando heartbeat #${RUN_ID} para o Supabase em ${NOW_ISO}..."
 
-          # 1. Faz leitura real na tabela patrimonio_items
+          # 1. Verifica saúde do serviço Auth (GoTrue)
+          HTTP_AUTH=$(curl -s -o /dev/null -w "%{http_code}" \
+            "${SUPABASE_URL}/auth/v1/health" \
+            -H "apikey: ${SUPABASE_KEY}" || echo "000")
+          echo "Status Auth Health: ${HTTP_AUTH}"
+
+          # 2. Faz leitura real na tabela patrimonio_items (PostgREST + PostgreSQL)
           HTTP_GET=$(curl -s -o /dev/null -w "%{http_code}" \
-            "${SUPABASE_URL}/rest/v1/patrimonio_items?select=code&limit=1" \
+            "${SUPABASE_URL}/rest/v1/patrimonio_items?select=code,updated_at&limit=5" \
             -H "apikey: ${SUPABASE_KEY}" \
-            -H "Authorization: Bearer ${SUPABASE_KEY}")
+            -H "Authorization: Bearer ${SUPABASE_KEY}" || echo "000")
           echo "Status Leitura (GET): ${HTTP_GET}"
 
-          # 2. Faz gravação/atualização real na linha de sistema __KEEPALIVE__ para registrar atividade no PostgreSQL
+          # 3. Faz gravação/atualização real na linha de sistema __KEEPALIVE__ no PostgreSQL
           PAYLOAD=$(cat <<EOF
           [{
             "code": "__KEEPALIVE__",
             "desc_item": "SISTEMA_KEEPALIVE_ATIVO",
             "cat": "SISTEMA",
-            "loc": "GitHub Actions Cron",
-            "obs": "Mantem o banco Supabase Free sempre ativo sem pausar",
+            "loc": "GitHub Actions Daily",
+            "obs": "Heartbeat diario #${RUN_ID} para manter o Supabase Free ativo",
             "extra": {
               "last_ping": "${NOW_ISO}",
-              "source": "GitHub Actions Scheduled Keep-Alive"
+              "run_number": ${RUN_ID},
+              "source": "GitHub Actions Daily Keep-Alive"
             },
             "checked": false,
             "at": "${NOW_ISO}",
@@ -52,12 +60,13 @@ jobs:
             -H "Authorization: Bearer ${SUPABASE_KEY}" \
             -H "Content-Type: application/json" \
             -H "Prefer: resolution=merge-duplicates,return=minimal" \
-            -d "${PAYLOAD}")
+            -d "${PAYLOAD}" || echo "000")
           echo "Status Escrita Heartbeat (POST): ${HTTP_POST}"
 
           if [ "$HTTP_GET" -ge 200 ] && [ "$HTTP_GET" -lt 300 ] && [ "$HTTP_POST" -ge 200 ] && [ "$HTTP_POST" -lt 300 ]; then
-            echo "✔ Supabase ativo e preservado com sucesso!"
+            echo "✔ Supabase ativo e preservado com sucesso! (Run #${RUN_ID})"
           else
-            echo "❌ Falha ao comunicar com o Supabase"
+            echo "❌ Falha ao comunicar com o Supabase (AUTH=${HTTP_AUTH}, GET=${HTTP_GET}, POST=${HTTP_POST}). Verifique se o projeto foi pausado em https://supabase.com/dashboard/project/vjdcsautoooubtjdhswk"
             exit 1
           fi
+
