@@ -1,9 +1,9 @@
 'use strict';
 
 /* ====== Versão do Aplicativo e Configuração Padrão do Supabase ====== */
-const APP_VERSION = 'v1.16.0';
-const APP_BUILD_DATE = '05/11/2026 12:13';
-const APP_BUILD_NOTES = 'Keep-Alive automático (GitHub Actions a cada 3 dias) para nunca pausar o Supabase Free + Backup/Restauração Completa (.JSON)';
+const APP_VERSION = 'v1.17.0';
+const APP_BUILD_DATE = '07/12/2026 21:14';
+const APP_BUILD_NOTES = 'Ícone oficial do APP (Android/iOS/PWA) gerado fielmente a partir do icon.svg + Keep-Alive diário';
 const MASTER_RESET_PASSWORD = 'ccb123@';
 const DEFAULT_SUPABASE_URL = 'https://vjdcsautoooubtjdhswk.supabase.co';
 const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_fmDYGqwIa1IY_B-iNZ4XAQ_QUP1BNmb';
